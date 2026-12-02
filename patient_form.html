@@ -1,0 +1,28 @@
+{% extends "base.html" %}
+{% block title %}New Patient — MediTap PHRS{% endblock %}
+{% block content %}
+<div class="card" style="max-width:620px;margin:0 auto;">
+  <h1 style="margin-top:0;">Register New Patient</h1>
+  <form method="post" action="{{ url_for('patient_new') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Full Name *</label>
+    <input type="text" name="full_name" required value="{{ f.get('full_name','') }}">
+    <div class="grid-2">
+      <div><label>Age</label><input type="number" name="age" min="0" max="130" value="{{ f.get('age','') }}"></div>
+      <div>
+        <label>Gender</label>
+        <select name="gender">{% for g in genders %}<option value="{{ g }}" {% if f.get('gender')==g %}selected{% endif %}>{{ g or 'Select' }}</option>{% endfor %}</select>
+      </div>
+      <div>
+        <label>Blood Group</label>
+        <select name="blood_group">{% for bg in groups %}<option value="{{ bg }}" {% if f.get('blood_group')==bg %}selected{% endif %}>{{ bg or 'Select' }}</option>{% endfor %}</select>
+      </div>
+      <div><label>Phone</label><input type="text" name="phone" value="{{ f.get('phone','') }}"></div>
+    </div>
+    <label>Allergies</label>
+    <input type="text" name="allergies" value="{{ f.get('allergies','') }}" placeholder="e.g. Penicillin or None known">
+    <button type="submit" class="btn">Create Patient Record</button>
+    <a href="{{ url_for('dashboard') }}" class="btn btn-sec">Cancel</a>
+  </form>
+</div>
+{% endblock %}

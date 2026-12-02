@@ -1,0 +1,34 @@
+{% extends "base.html" %}
+{% block title %}Patients — MediTap PHRS{% endblock %}
+{% block content %}
+<div style="display:flex;justify-content:space-between;align-items:center;gap:1rem;flex-wrap:wrap;margin-bottom:1rem;">
+  <h1 style="margin:0;">Patients</h1>
+  <a href="{{ url_for('patient_new') }}" class="btn">+ Register New Patient</a>
+</div>
+<div class="card">
+  <form method="get" action="{{ url_for('dashboard') }}" style="display:flex;gap:0.5rem;">
+    <input type="text" name="q" value="{{ q }}" placeholder="Search by name, phone, or ID..." style="margin:0;">
+    <button type="submit" class="btn">Search</button>
+  </form>
+</div>
+<div class="card" style="padding:0;overflow-x:auto;">
+  <table>
+    <thead><tr><th>ID</th><th>Name</th><th>Age / Gender</th><th>Blood Group</th><th>Allergies</th><th>Phone</th><th></th></tr></thead>
+    <tbody>
+      {% for p in patients %}
+      <tr>
+        <td>#{{ p.id }}</td>
+        <td><strong>{{ p.full_name }}</strong></td>
+        <td>{{ p.age or '—' }} / {{ p.gender or '—' }}</td>
+        <td><span class="badge">{{ p.blood_group or '—' }}</span></td>
+        <td>{{ p.allergies or 'None known' }}</td>
+        <td>{{ p.phone or '—' }}</td>
+        <td><a href="{{ url_for('patient_view', pid=p.id) }}" class="btn btn-sec">Open Chart</a></td>
+      </tr>
+      {% else %}
+      <tr><td colspan="7" style="text-align:center;color:#64748b;padding:2rem;">No patients found.</td></tr>
+      {% endfor %}
+    </tbody>
+  </table>
+</div>
+{% endblock %}

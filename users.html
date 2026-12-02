@@ -1,0 +1,43 @@
+{% extends "base.html" %}
+{% block title %}Staff — MediTap PHRS{% endblock %}
+{% block content %}
+<div class="grid-2">
+  <div class="card">
+    <h2 style="margin-top:0;">Add Staff Account</h2>
+    <form method="post" action="{{ url_for('users') }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Username *</label><input type="text" name="username" required value="{{ f.get('username','') }}">
+      <label>Full Name *</label><input type="text" name="full_name" required value="{{ f.get('full_name','') }}">
+      <label>Role *</label>
+      <select name="role"><option value="doctor">doctor</option><option value="admin">admin</option></select>
+      <label>Password (min 8 chars) *</label><input type="password" name="password" required>
+      <label>PIN (4-6 digits) *</label><input type="text" name="pin" required value="1234">
+      <button type="submit" class="btn">Create Staff Account</button>
+    </form>
+  </div>
+  <div class="card" style="overflow-x:auto;">
+    <h2 style="margin-top:0;">Staff Accounts</h2>
+    <table>
+      <thead><tr><th>Username</th><th>Name</th><th>Role</th><th>Status</th><th></th></tr></thead>
+      <tbody>
+        {% for s in staff %}
+        <tr>
+          <td>{{ s.username }}</td>
+          <td>{{ s.full_name }}</td>
+          <td>{{ s.role }}</td>
+          <td>{{ 'Active' if s.active else 'Deactivated' }}</td>
+          <td>
+            {% if s.id != user.id %}
+            <form method="post" action="{{ url_for('user_toggle', uid=s.id) }}" style="margin:0;">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit" class="btn btn-sec">{{ 'Deactivate' if s.active else 'Activate' }}</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

@@ -1,0 +1,30 @@
+{% extends "base.html" %}
+{% block title %}Edit Record #{{ r.id }} — MediTap PHRS{% endblock %}
+{% block content %}
+<div class="card" style="max-width:640px;margin:0 auto;">
+  <h1 style="margin-top:0;">Edit Record #{{ r.id }} — {{ p.full_name }}</h1>
+  <form method="post">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Diagnosis</label><input type="text" name="diagnosis" value="{{ r.diagnosis or '' }}">
+    <div class="grid-2">
+      <div><label>Temp (°C)</label><input type="number" step="0.1" name="temperature" value="{{ r.temperature if r.temperature is not none else '' }}"></div>
+      <div><label>Pulse</label><input type="number" name="pulse" value="{{ r.pulse if r.pulse is not none else '' }}"></div>
+      <div><label>SpO2 (%)</label><input type="number" name="spo2" value="{{ r.spo2 if r.spo2 is not none else '' }}"></div>
+    </div>
+    <label>Clinical Notes</label><textarea name="notes" rows="3">{{ r.notes or '' }}</textarea>
+    <label>Prescription</label><textarea name="prescription" rows="2">{{ r.prescription or '' }}</textarea>
+    <button type="submit" class="btn">Save Changes</button>
+    <a href="{{ url_for('patient_view', pid=p.id) }}" class="btn btn-sec">Cancel</a>
+  </form>
+  {% if versions %}
+  <hr style="margin:1.5rem 0;border:none;border-top:1px solid #e2e8f0;">
+  <h3>Previous Versions ({{ versions|length }})</h3>
+  {% for v in versions %}
+    <div style="padding:0.75rem;background:#f8fafc;border-radius:8px;margin-bottom:0.5rem;font-size:0.85rem;">
+      <strong>Saved {{ v.saved_at }} by {{ v.saved_by }}</strong>
+      <pre style="white-space:pre-wrap;margin:0.25rem 0 0;">{{ v.snapshot }}</pre>
+    </div>
+  {% endfor %}
+  {% endif %}
+</div>
+{% endblock %}

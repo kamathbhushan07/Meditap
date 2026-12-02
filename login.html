@@ -1,0 +1,17 @@
+{% extends "base.html" %}
+{% block title %}Sign In — MediTap PHRS{% endblock %}
+{% block content %}
+<div class="card" style="max-width:420px;margin:3rem auto;">
+  <h1 style="margin-top:0;">MediTap PHRS</h1>
+  <p style="color:#64748b;font-size:0.9rem;">Sign in with your staff account to access patient health records.</p>
+  <form method="post" action="{{ url_for('login') }}">
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <label>Username</label>
+    <input type="text" name="username" required placeholder="drrao or admin">
+    <label>Password</label>
+    <input type="password" name="password" required placeholder="Enter password">
+    <button type="submit" class="btn" style="width:100%;">Sign In</button>
+  </form>
+  <p style="font-size:0.8rem;color:#64748b;margin-top:1rem;">Default accounts: <code>admin / admin123</code> or <code>drrao / doctor123</code></p>
+</div>
+{% endblock %}

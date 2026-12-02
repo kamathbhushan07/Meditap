@@ -1,0 +1,47 @@
+{% extends "base.html" %}
+{% block title %}{{ p.full_name }} — MediTap PHRS{% endblock %}
+{% block content %}
+<div class="card">
+  <h1 style="margin:0 0 0.25rem 0;">{{ p.full_name }} <span class="badge">#{{ p.id }}</span> <span class="badge">{{ p.blood_group or 'Unknown' }}</span></h1>
+  <p style="margin:0;color:#64748b;">Age: {{ p.age or '—' }} · Gender: {{ p.gender or '—' }} · Phone: {{ p.phone or '—' }} · Allergies: <strong>{{ p.allergies or 'None known' }}</strong></p>
+</div>
+<div class="grid-2">
+  <div class="card">
+    <h2 style="margin-top:0;font-size:1.05rem;">Add Clinical Record</h2>
+    <form method="post" action="{{ url_for('record_add', pid=p.id) }}">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label>Diagnosis</label><input type="text" name="diagnosis">
+      <div class="grid-2">
+        <div><label>Temp (°C)</label><input type="number" step="0.1" name="temperature"></div>
+        <div><label>Pulse (bpm)</label><input type="number" name="pulse"></div>
+        <div><label>SpO2 (%)</label><input type="number" name="spo2"></div>
+      </div>
+      <label>Clinical Notes</label><textarea name="notes" rows="3"></textarea>
+      <label>Prescription</label><textarea name="prescription" rows="2"></textarea>
+      <button type="submit" class="btn">Save Record</button>
+    </form>
+  </div>
+  <div>
+    {% for r in records %}
+    <div class="card">
+      <div style="display:flex;justify-content:space-between;align-items:start;">
+        <div>
+          <strong>{{ r.diagnosis or 'Clinical Vitals' }}</strong>
+          <div style="font-size:0.8rem;color:#64748b;">By {{ r.author }} on {{ r.created_at }}{% if r.updated_at %} · Edited by {{ r.updated_by }} ({{ r.updated_at }}){% endif %}</div>
+        </div>
+        {% if r.kind == 'note' %}<a href="{{ url_for('record_edit', rid=r.id) }}" class="btn btn-sec">Edit</a>{% endif %}
+      </div>
+      <p style="font-size:0.85rem;margin:0.5rem 0;">
+        {% if r.temperature %}Temp: {{ r.temperature }} °C &nbsp;{% endif %}
+        {% if r.pulse %}Pulse: {{ r.pulse }} bpm &nbsp;{% endif %}
+        {% if r.spo2 %}SpO2: {{ r.spo2 }}%{% endif %}
+      </p>
+      {% if r.notes %}<p style="margin:0.5rem 0;">{{ r.notes }}</p>{% endif %}
+      {% if r.prescription %}<p style="margin:0;font-size:0.85rem;color:#0f766e;"><strong>Rx:</strong> {{ r.prescription }}</p>{% endif %}
+    </div>
+    {% else %}
+    <div class="card" style="color:#64748b;">No medical records yet.</div>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

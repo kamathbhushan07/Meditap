@@ -1,0 +1,39 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <title>{% block title %}MediTap PHRS{% endblock %}</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+  {% if user %}
+  <nav class="nav">
+    <div class="nav-links">
+      <a href="{{ url_for('dashboard') }}" class="brand">MediTap PHRS</a>
+      <a href="{{ url_for('dashboard') }}">Patients</a>
+      <a href="{{ url_for('patient_new') }}">New Patient</a>
+      {% if user.role == 'admin' %}
+      <a href="{{ url_for('users') }}">Staff</a>
+      <a href="{{ url_for('logs') }}">Audit Log</a>
+      {% endif %}
+    </div>
+    <div class="nav-links">
+      <span style="font-size:0.85rem;color:#64748b;">{{ user.full_name }} ({{ user.role }})</span>
+      <form method="post" action="{{ url_for('logout') }}" style="margin:0;">
+        <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+        <button type="submit" class="btn btn-sec">Sign Out</button>
+      </form>
+    </div>
+  </nav>
+  {% endif %}
+  <main class="wrap">
+    {% with msgs = get_flashed_messages(with_categories=true) %}
+      {% for cat, msg in msgs %}
+        <div class="flash {{ cat }}">{{ msg }}</div>
+      {% endfor %}
+    {% endwith %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>
