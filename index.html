@@ -1,0 +1,1657 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MediTap — Patient Health Record Management System</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet" />
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      --mt-bg: #f8fafc;
+      --mt-card: #ffffff;
+      --mt-card-alt: #f8fafc;
+      --mt-border: #e2e8f0;
+      --mt-ink: #0f172a;
+      --mt-muted: #64748b;
+      --mt-accent: #0d9488;
+      --mt-accent-hover: #0f766e;
+      --mt-accent-soft: #f0fdfa;
+      --mt-accent-ink: #0f766e;
+    }
+    [data-theme="dark"] {
+      --mt-bg: #0b1120;
+      --mt-card: #111827;
+      --mt-card-alt: #1e293b;
+      --mt-border: #1f2937;
+      --mt-ink: #f1f5f9;
+      --mt-muted: #94a3b8;
+      --mt-accent: #14b8a6;
+      --mt-accent-hover: #0d9488;
+      --mt-accent-soft: #134e4a;
+      --mt-accent-ink: #5eead4;
+    }
+    [data-theme="blue"] {
+      --mt-bg: #f0f5ff;
+      --mt-card: #ffffff;
+      --mt-card-alt: #eff6ff;
+      --mt-border: #dbeafe;
+      --mt-ink: #0f172a;
+      --mt-muted: #475569;
+      --mt-accent: #2563eb;
+      --mt-accent-hover: #1d4ed8;
+      --mt-accent-soft: #eff6ff;
+      --mt-accent-ink: #1d4ed8;
+    }
+    [data-theme="warm"] {
+      --mt-bg: #faf8f5;
+      --mt-card: #fffdf9;
+      --mt-card-alt: #f5f0e8;
+      --mt-border: #e7e0d3;
+      --mt-ink: #1c1917;
+      --mt-muted: #78716c;
+      --mt-accent: #15803d;
+      --mt-accent-hover: #166534;
+      --mt-accent-soft: #f0fdf4;
+      --mt-accent-ink: #166534;
+    }
+    body { font-family: 'Inter', system-ui, -apple-system, sans-serif; background-color: var(--mt-bg) !important; color: var(--mt-ink) !important; transition: background-color 0.2s ease, color 0.2s ease; }
+    .bg-white { background-color: var(--mt-card) !important; }
+    .bg-slate-50 { background-color: var(--mt-bg) !important; }
+    .border-slate-200, .border-slate-100, .border-slate-300 { border-color: var(--mt-border) !important; }
+    .text-slate-900, .text-slate-800 { color: var(--mt-ink) !important; }
+    .text-slate-600, .text-slate-500, .text-slate-400 { color: var(--mt-muted) !important; }
+    .bg-teal-600 { background-color: var(--mt-accent) !important; }
+    .bg-teal-600:hover, .hover\:bg-teal-700:hover { background-color: var(--mt-accent-hover) !important; }
+    .bg-teal-50 { background-color: var(--mt-accent-soft) !important; }
+    .text-teal-700, .text-teal-600 { color: var(--mt-accent-ink) !important; }
+    [data-theme="dark"] input, [data-theme="dark"] select, [data-theme="dark"] textarea { background-color: #1e293b !important; color: #f1f5f9 !important; border-color: #334155 !important; }
+    [data-theme="dark"] .bg-slate-100 { background-color: #1e293b !important; color: #e2e8f0 !important; }
+    [data-theme="dark"] tr:hover { background-color: rgba(255,255,255,0.03) !important; }
+    .fade-in { animation: fadeIn 0.18s ease-out; }
+    @keyframes fadeIn { from { opacity: 0; transform: translateY(4px); } to { opacity: 1; transform: translateY(0); } }
+    @media print {
+      .no-print { display: none !important; }
+      body { background: #fff !important; color: #000 !important; }
+      body.printing-slip #app { display: none !important; }
+      body.printing-slip #modal-backdrop { position: static !important; background: #fff !important; padding: 0 !important; }
+      body.printing-slip #modal-backdrop > div { box-shadow: none !important; border: none !important; max-width: 100% !important; max-height: none !important; }
+    }
+  </style>
+</head>
+<body class="bg-slate-50 text-slate-900 min-h-screen">
+  <div id="toast-container" class="fixed bottom-4 right-4 z-50 flex flex-col gap-2 max-w-sm"></div>
+  <div id="modal-root"></div>
+  <div id="app"></div>
+
+  <script>
+    // =========================================================================
+    // MediTap Patient Health Record Management System (Complete Web App)
+    // =========================================================================
+    const STORAGE_KEY = 'meditap_phrs_v1';
+    const THEME_KEY = 'meditap_theme_v1';
+    const THEMES = [
+      { id: 'teal', label: 'Clinical Teal', dot: '#0d9488' },
+      { id: 'blue', label: 'Hospital Blue', dot: '#2563eb' },
+      { id: 'warm', label: 'Warm Editorial', dot: '#15803d' },
+      { id: 'dark', label: 'Midnight Dark', dot: '#14b8a6' }
+    ];
+    const MAX_FAILED = 5;
+
+    function nowStr() {
+      const d = new Date();
+      const pad = n => String(n).padStart(2, '0');
+      return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())} ${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}`;
+    }
+
+    // Pure-JS SHA-256 fallback + WebCrypto wrapper for tamper-evident audit chain
+    async function sha256(str) {
+      if (window.crypto && window.crypto.subtle) {
+        try {
+          const buf = await window.crypto.subtle.digest('SHA-256', new TextEncoder().encode(str));
+          return Array.from(new Uint8Array(buf)).map(b => b.toString(16).padStart(2, '0')).join('');
+        } catch (_) {}
+      }
+      // Lightweight deterministic fallback hash if subtle is unavailable
+      let h1 = 0xdeadbeef, h2 = 0x41c6ce57;
+      for (let i = 0; i < str.length; i++) {
+        const ch = str.charCodeAt(i);
+        h1 = Math.imul(h1 ^ ch, 2654435761);
+        h2 = Math.imul(h2 ^ ch, 1597334677);
+      }
+      h1 = Math.imul(h1 ^ (h1 >>> 16), 2246822507) ^ Math.imul(h2 ^ (h2 >>> 13), 3266489909);
+      h2 = Math.imul(h2 ^ (h2 >>> 16), 2246822507) ^ Math.imul(h1 ^ (h1 >>> 13), 3266489909);
+      return (h2 >>> 0).toString(16).padStart(8, '0') + (h1 >>> 0).toString(16).padStart(8, '0') +
+             (h1 ^ h2 >>> 0).toString(16).padStart(8, '0') + ((h1 + h2) >>> 0).toString(16).padStart(8, '0');
+    }
+
+    function escapeHtml(str) {
+      return String(str ?? '')
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    }
+
+    function createSeedData() {
+      const t = '2026-11-29 09:00:00';
+      return {
+        users: [
+          { id: 1, username: 'admin', fullName: 'System Admin', role: 'admin', password: 'admin123', active: true, failedAttempts: 0, lockedUntil: null, createdAt: t },
+          { id: 2, username: 'drrao', fullName: 'Dr. Rao', role: 'doctor', password: 'doctor123', active: true, failedAttempts: 0, lockedUntil: null, createdAt: t },
+          { id: 3, username: 'drnair', fullName: 'Dr. Priya Nair', role: 'doctor', password: 'doctor123', active: true, failedAttempts: 0, lockedUntil: null, createdAt: t },
+          { id: 4, username: 'reception', fullName: 'Meera (Front Desk)', role: 'receptionist', password: 'reception123', active: true, failedAttempts: 0, lockedUntil: null, createdAt: t }
+        ],
+        patients: [
+          { id: 1, fullName: 'Asha Kumar', age: 34, gender: 'Female', bloodGroup: 'B+', phone: '9876500001', allergies: 'Penicillin', emergencyContact: 'Vikram Kumar (9876500099)', createdBy: 'Dr. Rao', createdAt: t },
+          { id: 2, fullName: 'Ravi Singh', age: 52, gender: 'Male', bloodGroup: 'O+', phone: '9876500002', allergies: 'None known', emergencyContact: 'Meena Singh (9876500088)', createdBy: 'Dr. Rao', createdAt: t },
+          { id: 3, fullName: 'Ananya Iyer', age: 27, gender: 'Female', bloodGroup: 'A+', phone: '9876500003', allergies: 'Sulfa drugs', emergencyContact: 'Suresh Iyer (9876500077)', createdBy: 'Dr. Priya Nair', createdAt: t },
+          { id: 4, fullName: 'Karthik Reddy', age: 45, gender: 'Male', bloodGroup: 'AB+', phone: '9876500004', allergies: 'Peanuts, Aspirin', emergencyContact: 'Lakshmi Reddy (9876500066)', createdBy: 'Dr. Rao', createdAt: t }
+        ],
+        records: [
+          { id: 1, patientId: 1, author: 'Dr. Rao', diagnosis: 'Seasonal Viral Fever', notes: 'Mild fever and fatigue for 2 days. Advised hydration and rest.', prescription: 'Paracetamol 500mg SOS (max 3/day), ORS', temperature: 38.2, pulse: 88, spo2: 98, followUpDate: null, createdAt: '2026-11-26 10:15:00', updatedAt: null, updatedBy: null },
+          { id: 2, patientId: 1, author: 'Dr. Rao', diagnosis: 'Follow-up: Fever Resolved', notes: 'Afebrile today, appetite normal. Cleared for regular routine.', prescription: 'Continue fluids for 48 hours', temperature: 36.8, pulse: 74, spo2: 99, followUpDate: '2026-12-03', createdAt: '2026-11-28 11:30:00', updatedAt: null, updatedBy: null },
+          { id: 3, patientId: 2, author: 'Dr. Rao', diagnosis: 'Essential Hypertension (Routine Check)', notes: 'BP stable on current regimen. Reviewed diet and sodium intake.', prescription: 'Amlodipine 5mg OD morning', temperature: 36.7, pulse: 78, spo2: 97, followUpDate: '2026-11-30', createdAt: '2026-11-27 15:20:00', updatedAt: null, updatedBy: null },
+          { id: 4, patientId: 3, author: 'Dr. Priya Nair', diagnosis: 'Acute Migraine', notes: 'Photophobia and unilateral headache since morning. Avoided sulfa-based agents due to allergy.', prescription: 'Sumatriptan 50mg stat, Naproxen 250mg if needed', temperature: 38.0, pulse: 104, spo2: 99, followUpDate: '2026-12-01', createdAt: '2026-11-28 16:40:00', updatedAt: null, updatedBy: null }
+        ],
+        recordVersions: [],
+        checkIns: [
+          { id: 1, patientId: 1, reason: 'Follow-up fever check', doctorName: 'Dr. Rao', status: 'Waiting', checkedInBy: 'Meera (Front Desk)', checkedInAt: '2026-11-29 09:15:00' },
+          { id: 2, patientId: 4, reason: 'Routine allergy review', doctorName: 'Dr. Priya Nair', status: 'With Doctor', checkedInBy: 'Meera (Front Desk)', checkedInAt: '2026-11-29 09:05:00' }
+        ],
+        auditLog: []
+      };
+    }
+
+    let db = null;
+    let state = {
+      currentUser: null,
+      view: 'dashboard', // dashboard | patients | patient-detail | staff | audit
+      selectedPatientId: null,
+      searchQuery: '',
+      bloodFilter: '',
+      auditFilter: '',
+      auditQuery: '',
+      auditVerdict: null,
+      theme: 'teal',
+      charts: {}
+    };
+
+    function saveDb() {
+      try {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(db));
+      } catch (_) {}
+    }
+
+    async function appendAudit(actor, action, target = '', details = '') {
+      const prev = db.auditLog.length > 0 ? db.auditLog[db.auditLog.length - 1].hash : 'GENESIS';
+      const ts = nowStr();
+      const payload = [prev, ts, actor, action, target, details].join('|');
+      const hash = await sha256(payload);
+      db.auditLog.push({
+        id: db.auditLog.length + 1,
+        ts,
+        actor,
+        action,
+        target,
+        details,
+        prevHash: prev,
+        hash
+      });
+      saveDb();
+    }
+
+    async function verifyAuditChain() {
+      let prev = 'GENESIS';
+      for (let i = 0; i < db.auditLog.length; i++) {
+        const r = db.auditLog[i];
+        if (r.prevHash !== prev) {
+          return { ok: false, badId: r.id, reason: 'Chain link broken (a prior row was removed or reordered).' };
+        }
+        const expected = await sha256([r.prevHash, r.ts, r.actor, r.action, r.target, r.details].join('|'));
+        if (expected !== r.hash) {
+          return { ok: false, badId: r.id, reason: 'Row contents were altered after signing.' };
+        }
+        prev = r.hash;
+      }
+      return { ok: true, count: db.auditLog.length };
+    }
+
+    function applyTheme(themeId) {
+      state.theme = THEMES.some(t => t.id === themeId) ? themeId : 'teal';
+      document.documentElement.setAttribute('data-theme', state.theme);
+      try { localStorage.setItem(THEME_KEY, state.theme); } catch (_) {}
+    }
+
+    function renderThemeSelect() {
+      return `
+        <div class="flex items-center gap-1.5">
+          <i data-lucide="palette" class="w-4 h-4 text-slate-500 hidden sm:inline"></i>
+          <select id="theme-switcher" aria-label="Website appearance theme" class="px-2.5 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-medium text-slate-700 focus:outline-none focus:ring-2 focus:ring-teal-500">
+            ${THEMES.map(t => `<option value="${t.id}" ${state.theme === t.id ? 'selected' : ''}>${t.label}</option>`).join('')}
+          </select>
+        </div>`;
+    }
+
+    async function initApp() {
+      try {
+        const savedTheme = localStorage.getItem(THEME_KEY);
+        if (savedTheme) applyTheme(savedTheme);
+        else applyTheme('teal');
+        const raw = localStorage.getItem(STORAGE_KEY);
+        if (raw) db = JSON.parse(raw);
+      } catch (_) { applyTheme('teal'); }
+
+      if (!db || !Array.isArray(db.users) || !Array.isArray(db.patients)) {
+        db = createSeedData();
+        await appendAudit('system', 'SYSTEM_SEEDED', 'database', 'Initial staff, 4 patients, and clinical records created');
+      } else {
+        if (!Array.isArray(db.checkIns)) db.checkIns = [];
+        if (!db.users.some(u => u.role === 'receptionist')) {
+          db.users.push({ id: db.users.reduce((m, x) => Math.max(m, x.id), 0) + 1, username: 'reception', fullName: 'Meera (Front Desk)', role: 'receptionist', password: 'reception123', active: true, failedAttempts: 0, lockedUntil: null, createdAt: nowStr() });
+          saveDb();
+        }
+      }
+      render();
+    }
+
+    // =========================================================================
+    // Toast & Modal Helpers (never use browser alert/confirm/prompt)
+    // =========================================================================
+    function showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      const colors = {
+        ok: 'bg-emerald-700 text-white',
+        error: 'bg-rose-700 text-white',
+        info: 'bg-slate-800 text-white'
+      };
+      const el = document.createElement('div');
+      el.className = `${colors[type] || colors.info} px-4 py-3 rounded-xl shadow-lg text-sm font-medium flex items-center justify-between gap-3 fade-in`;
+      el.innerHTML = `<span>${escapeHtml(message)}</span>`;
+      container.appendChild(el);
+      setTimeout(() => el.remove(), 3500);
+    }
+
+    function closeModal() {
+      document.getElementById('modal-root').innerHTML = '';
+    }
+
+    function openModal(title, bodyHtml) {
+      const root = document.getElementById('modal-root');
+      root.innerHTML = `
+        <div class="fixed inset-0 z-40 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4 fade-in" id="modal-backdrop">
+          <div class="bg-white rounded-2xl shadow-2xl w-full max-w-xl max-h-[90vh] overflow-y-auto border border-slate-200">
+            <div class="flex items-center justify-between px-6 py-4 border-b border-slate-100 sticky top-0 bg-white z-10">
+              <h3 class="text-base font-semibold text-slate-900">${escapeHtml(title)}</h3>
+              <button type="button" id="modal-close-btn" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 hover:bg-slate-100">
+                <i data-lucide="x" class="w-5 h-5"></i>
+              </button>
+            </div>
+            <div class="p-6">${bodyHtml}</div>
+          </div>
+        </div>`;
+      lucide.createIcons();
+      document.getElementById('modal-close-btn').addEventListener('click', closeModal);
+      document.getElementById('modal-backdrop').addEventListener('click', e => {
+        if (e.target.id === 'modal-backdrop') closeModal();
+      });
+    }
+
+    // =========================================================================
+    // Authentication
+    // =========================================================================
+    async function handleLogin(username, password) {
+      const u = db.users.find(x => x.username === username.trim());
+      if (!u) {
+        await appendAudit('anonymous', 'LOGIN_FAILED', username || '?', 'Unknown username');
+        showToast('Invalid username or password.', 'error');
+        return;
+      }
+      if (!u.active) {
+        await appendAudit('anonymous', 'LOGIN_FAILED', u.username, 'Account deactivated');
+        showToast('This account is deactivated. Contact an administrator.', 'error');
+        return;
+      }
+      if (u.lockedUntil && u.lockedUntil > Date.now()) {
+        const mins = Math.ceil((u.lockedUntil - Date.now()) / 60000);
+        await appendAudit('anonymous', 'LOGIN_BLOCKED', u.username, 'Account locked');
+        showToast(`Account locked. Try again in ${mins} minute(s).`, 'error');
+        return;
+      }
+      if (u.password !== password) {
+        u.failedAttempts += 1;
+        if (u.failedAttempts >= MAX_FAILED) {
+          u.failedAttempts = 0;
+          u.lockedUntil = Date.now() + 5 * 60 * 1000;
+          await appendAudit('system', 'ACCOUNT_LOCKED', u.username, `${MAX_FAILED} failed attempts; locked 5 min`);
+          showToast('Account locked for 5 minutes after 5 failed attempts.', 'error');
+        } else {
+          await appendAudit('anonymous', 'LOGIN_FAILED', u.username, 'Wrong password');
+          showToast(`Wrong password (${MAX_FAILED - u.failedAttempts} attempts left).`, 'error');
+        }
+        saveDb();
+        return;
+      }
+
+      u.failedAttempts = 0;
+      u.lockedUntil = null;
+      state.currentUser = u;
+      state.view = 'dashboard';
+      state.auditVerdict = null;
+      await appendAudit(`${u.fullName} (${u.username})`, 'LOGIN_SUCCESS', u.username, `role=${u.role}`);
+      showToast(`Signed in as ${u.fullName}`, 'ok');
+      render();
+    }
+
+    async function handleLogout() {
+      if (state.currentUser) {
+        await appendAudit(`${state.currentUser.fullName} (${state.currentUser.username})`, 'LOGOUT', state.currentUser.username);
+      }
+      state.currentUser = null;
+      state.selectedPatientId = null;
+      showToast('Signed out safely.', 'info');
+      render();
+    }
+
+    // =========================================================================
+    // Views
+    // =========================================================================
+    function renderLogin() {
+      return `
+        <div class="min-h-screen flex items-center justify-center p-4 bg-gradient-to-br from-slate-900 via-slate-800 to-teal-950">
+          <div class="w-full max-w-md bg-white rounded-2xl shadow-2xl p-8 border border-slate-200 fade-in">
+            <div class="flex items-center gap-3 mb-6">
+              <div class="w-11 h-11 rounded-xl bg-teal-600 text-white flex items-center justify-center shadow-sm">
+                <i data-lucide="heart-pulse" class="w-6 h-6"></i>
+              </div>
+              <div class="flex-1">
+                <h1 class="text-xl font-bold text-slate-900 leading-tight">MediTap PHRS</h1>
+                <p class="text-xs text-slate-500">Patient Health Record Management System</p>
+              </div>
+              ${renderThemeSelect()}
+            </div>
+
+            <form id="login-form" class="space-y-4">
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5" for="login-user">Username</label>
+                <input id="login-user" type="text" required autocomplete="username" placeholder="e.g. drrao or admin"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500" />
+              </div>
+              <div>
+                <label class="block text-xs font-semibold text-slate-700 uppercase tracking-wider mb-1.5" for="login-pass">Password</label>
+                <input id="login-pass" type="password" required autocomplete="current-password" placeholder="Enter your password"
+                  class="w-full px-3.5 py-2.5 rounded-xl border border-slate-300 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500 focus:border-teal-500" />
+              </div>
+              <button type="submit" class="w-full py-2.5 px-4 rounded-xl bg-teal-600 hover:bg-teal-700 text-white font-semibold text-sm transition shadow-sm flex items-center justify-center gap-2">
+                <i data-lucide="log-in" class="w-4 h-4"></i> Sign In
+              </button>
+            </form>
+
+            <div class="mt-6 pt-5 border-t border-slate-100">
+              <p class="text-xs font-medium text-slate-500 mb-2.5">Quick-fill evaluation accounts:</p>
+              <div class="grid grid-cols-1 sm:grid-cols-3 gap-2">
+                <button type="button" data-quick-user="drrao" data-quick-pass="doctor123"
+                  class="quick-login-btn px-3 py-2 rounded-lg border border-slate-200 hover:border-teal-400 hover:bg-teal-50 text-left transition">
+                  <div class="text-xs font-semibold text-slate-800">Doctor</div>
+                  <div class="text-[11px] text-slate-500">drrao / doctor123</div>
+                </button>
+                <button type="button" data-quick-user="reception" data-quick-pass="reception123"
+                  class="quick-login-btn px-3 py-2 rounded-lg border border-slate-200 hover:border-teal-400 hover:bg-teal-50 text-left transition">
+                  <div class="text-xs font-semibold text-slate-800">Receptionist</div>
+                  <div class="text-[11px] text-slate-500">reception / reception123</div>
+                </button>
+                <button type="button" data-quick-user="admin" data-quick-pass="admin123"
+                  class="quick-login-btn px-3 py-2 rounded-lg border border-slate-200 hover:border-teal-400 hover:bg-teal-50 text-left transition">
+                  <div class="text-xs font-semibold text-slate-800">System Admin</div>
+                  <div class="text-[11px] text-slate-500">admin / admin123</div>
+                </button>
+              </div>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function renderNavbar() {
+      const u = state.currentUser;
+      const isAdmin = u.role === 'admin';
+      const navBtn = (id, label, icon) => {
+        const active = state.view === id || (id === 'patients' && state.view === 'patient-detail');
+        return `
+          <button type="button" data-nav="${id}" class="nav-btn px-3 py-2 rounded-lg text-sm font-medium flex items-center gap-2 transition ${
+            active ? 'bg-teal-50 text-teal-700' : 'text-slate-600 hover:text-slate-900 hover:bg-slate-100'
+          }">
+            <i data-lucide="${icon}" class="w-4 h-4"></i>
+            <span>${label}</span>
+          </button>`;
+      };
+
+      return `
+        <header class="bg-white border-b border-slate-200 sticky top-0 z-30 no-print">
+          <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-4">
+            <div class="flex items-center gap-6">
+              <div class="flex items-center gap-2.5">
+                <div class="w-9 h-9 rounded-lg bg-teal-600 text-white flex items-center justify-center">
+                  <i data-lucide="heart-pulse" class="w-5 h-5"></i>
+                </div>
+                <span class="font-bold text-slate-900 tracking-tight hidden sm:inline">MediTap PHRS</span>
+              </div>
+              <nav class="flex items-center gap-1 overflow-x-auto">
+                ${navBtn('dashboard', 'Overview', 'layout-dashboard')}
+                ${navBtn('patients', 'Patients', 'users')}
+                ${isAdmin ? navBtn('staff', 'Staff', 'shield-check') : ''}
+                ${isAdmin ? navBtn('audit', 'Audit Log', 'file-check-2') : ''}
+              </nav>
+            </div>
+            <div class="flex items-center gap-3">
+              ${renderThemeSelect()}
+              <div class="hidden md:flex flex-col items-end">
+                <span class="text-xs font-semibold text-slate-800">${escapeHtml(u.fullName)}</span>
+                <span class="text-[11px] uppercase tracking-wider font-medium text-teal-700">${escapeHtml(u.role)}</span>
+              </div>
+              <button type="button" id="logout-btn" class="px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-100 text-xs font-semibold text-slate-700 flex items-center gap-1.5 transition">
+                <i data-lucide="log-out" class="w-3.5 h-3.5"></i> Sign Out
+              </button>
+            </div>
+          </div>
+        </header>`;
+    }
+
+    function getAbnormalVitalsQueue() {
+      const flagged = [];
+      db.patients.forEach(p => {
+        const recs = db.records.filter(r => r.patientId === p.id && (r.temperature != null || r.pulse != null || r.spo2 != null)).sort((a, b) => b.id - a.id);
+        if (recs.length === 0) return;
+        const latest = recs[0];
+        const alerts = [];
+        if (latest.temperature != null && latest.temperature > 37.5) alerts.push(`Fever ${latest.temperature} °C`);
+        if (latest.temperature != null && latest.temperature < 35.5) alerts.push(`Low Temp ${latest.temperature} °C`);
+        if (latest.pulse != null && latest.pulse > 100) alerts.push(`High Pulse ${latest.pulse} bpm`);
+        if (latest.pulse != null && latest.pulse < 50) alerts.push(`Low Pulse ${latest.pulse} bpm`);
+        if (latest.spo2 != null && latest.spo2 < 95) alerts.push(`Low SpO2 ${latest.spo2}%`);
+        if (alerts.length > 0) {
+          flagged.push({ patient: p, record: latest, alerts });
+        }
+      });
+      return flagged;
+    }
+
+    function getUpcomingFollowUps() {
+      const items = [];
+      db.records.forEach(r => {
+        if (!r.followUpDate) return;
+        const p = db.patients.find(pt => pt.id === r.patientId);
+        if (p) items.push({ patient: p, record: r, date: r.followUpDate });
+      });
+      return items.sort((a, b) => a.date.localeCompare(b.date)).slice(0, 6);
+    }
+
+    function renderDashboard() {
+      const totalPatients = db.patients.length;
+      const totalRecords = db.records.length;
+      const activeStaff = db.users.filter(u => u.active).length;
+      const auditCount = db.auditLog.length;
+
+      const recentRecords = [...db.records].sort((a, b) => b.id - a.id).slice(0, 5);
+      const triageQueue = getAbnormalVitalsQueue();
+      const followUps = getUpcomingFollowUps();
+      const activeQueue = (db.checkIns || []).filter(c => c.status !== 'Completed');
+      const isReceptionist = state.currentUser.role === 'receptionist';
+
+      return `
+        <div class="space-y-6 fade-in">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2 class="text-2xl font-bold text-slate-900">Clinical Overview</h2>
+              <p class="text-sm text-slate-500">Real-time summary of patient triage, follow-ups, and system integrity.</p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <button type="button" id="btn-checkin-dash" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold flex items-center gap-2 shadow-sm transition">
+                <i data-lucide="clipboard-check" class="w-4 h-4"></i> Check In Patient
+              </button>
+              <button type="button" id="btn-new-patient-dash" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-semibold flex items-center gap-2 transition">
+                <i data-lucide="user-plus" class="w-4 h-4"></i> Register Patient
+              </button>
+              ${state.currentUser.role !== 'receptionist' ? `
+                <button type="button" id="btn-export-json" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-medium flex items-center gap-2 transition">
+                  <i data-lucide="download" class="w-4 h-4"></i> Backup JSON
+                </button>
+                <button type="button" id="btn-import-json" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-medium flex items-center gap-2 transition">
+                  <i data-lucide="upload" class="w-4 h-4"></i> Restore JSON
+                </button>
+                <input type="file" id="import-json-input" accept="application/json,.json" class="hidden" />
+              ` : '<span class="px-3 py-1.5 rounded-xl bg-amber-50 border border-amber-200 text-amber-800 text-xs font-semibold">Front-Desk Mode (Read-Only Clinical)</span>'}
+            </div>
+          </div>
+
+          <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4">
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+              <div class="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
+                <span>Registered Patients</span>
+                <i data-lucide="users" class="w-4 h-4 text-teal-600"></i>
+              </div>
+              <div class="mt-2 text-3xl font-bold text-slate-900">${totalPatients}</div>
+            </div>
+            ${isReceptionist ? `
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+              <div class="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
+                <span>Waiting in Queue</span>
+                <i data-lucide="clock" class="w-4 h-4 text-amber-600"></i>
+              </div>
+              <div class="mt-2 text-3xl font-bold text-slate-900">${activeQueue.length}</div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+              <div class="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
+                <span>Upcoming Follow-Ups</span>
+                <i data-lucide="calendar-clock" class="w-4 h-4 text-sky-600"></i>
+              </div>
+              <div class="mt-2 text-3xl font-bold text-slate-900">${followUps.length}</div>
+            </div>
+            ` : `
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+              <div class="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
+                <span>Clinical Records</span>
+                <i data-lucide="clipboard-list" class="w-4 h-4 text-sky-600"></i>
+              </div>
+              <div class="mt-2 text-3xl font-bold text-slate-900">${totalRecords}</div>
+            </div>
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+              <div class="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
+                <span>Triage Alerts</span>
+                <i data-lucide="activity" class="w-4 h-4 text-rose-600"></i>
+              </div>
+              <div class="mt-2 text-3xl font-bold text-slate-900">${triageQueue.length}</div>
+            </div>
+            `}
+            <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs">
+              <div class="flex items-center justify-between text-slate-500 text-xs font-semibold uppercase">
+                <span>Active Clinicians</span>
+                <i data-lucide="stethoscope" class="w-4 h-4 text-indigo-600"></i>
+              </div>
+              <div class="mt-2 text-3xl font-bold text-slate-900">${activeStaff}</div>
+            </div>
+          </div>
+
+          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
+            <div class="flex items-center justify-between gap-3 mb-4">
+              <div>
+                <h3 class="text-sm font-semibold text-slate-900 flex items-center gap-2">
+                  <i data-lucide="clock" class="w-4 h-4 text-teal-600"></i> Front-Desk Check-In Queue (${activeQueue.length} active)
+                </h3>
+                <p class="text-xs text-slate-500">Arriving patients checked in at reception and assigned to a clinician.</p>
+              </div>
+            </div>
+            ${activeQueue.length === 0 ? '<p class="text-sm text-slate-500 py-4 text-center">No patients currently waiting. Click Check In Patient above to add one.</p>' : `
+              <div class="divide-y divide-slate-100">
+                ${activeQueue.map(c => {
+                  const pt = db.patients.find(p => p.id === c.patientId);
+                  const badgeCls = c.status === 'With Doctor' ? 'bg-sky-50 text-sky-700 border-sky-200' : 'bg-amber-50 text-amber-800 border-amber-200';
+                  return `
+                    <div class="py-3 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                      <div class="min-w-0">
+                        <div class="flex items-center gap-2 flex-wrap">
+                          <button type="button" data-open-patient="${c.patientId}" class="open-patient-link text-sm font-semibold text-teal-700 hover:underline">
+                            ${escapeHtml(pt ? pt.fullName : 'Unknown Patient')}
+                          </button>
+                          <span class="px-2 py-0.5 rounded-full text-[11px] font-semibold border ${badgeCls}">${escapeHtml(c.status)}</span>
+                          <span class="text-xs text-slate-500">→ ${escapeHtml(c.doctorName)}</span>
+                        </div>
+                        <p class="text-xs text-slate-600 mt-0.5">${escapeHtml(c.reason || 'General consultation')} · Checked in at ${escapeHtml(c.checkedInAt.slice(11, 16))}</p>
+                      </div>
+                      <div class="flex items-center gap-2 shrink-0">
+                        ${c.status === 'Waiting' && !isReceptionist ? `<button type="button" data-queue-id="${c.id}" data-queue-next="With Doctor" class="queue-step-btn px-3 py-1.5 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-xs font-semibold">Start Consult</button>` : ''}
+                        ${c.status === 'With Doctor' && !isReceptionist ? `<button type="button" data-queue-id="${c.id}" data-queue-next="Completed" class="queue-step-btn px-3 py-1.5 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-semibold">Complete Visit</button>` : ''}
+                        ${isReceptionist ? `<button type="button" data-queue-id="${c.id}" data-queue-next="Completed" class="queue-step-btn px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-medium text-slate-600">Remove</button>` : ''}
+                      </div>
+                    </div>`;
+                }).join('')}
+              </div>`}
+          </div>
+
+          <div class="grid grid-cols-1 ${isReceptionist ? 'lg:grid-cols-1' : 'lg:grid-cols-3'} gap-6">
+            ${!isReceptionist ? `
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
+              <div class="flex items-center justify-between mb-4">
+                <h3 class="text-sm font-semibold text-slate-900 flex items-center gap-2">
+                  <i data-lucide="alert-circle" class="w-4 h-4 text-rose-600"></i> Abnormal Vitals Triage
+                </h3>
+                <span class="text-xs font-medium text-slate-500">${triageQueue.length} flagged</span>
+              </div>
+              <div class="divide-y divide-slate-100">
+                ${triageQueue.length === 0 ? `
+                  <div class="py-8 text-center text-sm text-slate-500">All patients' latest vitals are within normal range.</div>
+                ` : triageQueue.map(item => `
+                  <div class="py-3 flex items-start justify-between gap-3">
+                    <div class="min-w-0">
+                      <button type="button" data-open-patient="${item.patient.id}" class="open-patient-link text-sm font-semibold text-teal-700 hover:underline truncate block">
+                        ${escapeHtml(item.patient.fullName)}
+                      </button>
+                      <div class="flex flex-wrap gap-1.5 mt-1">
+                        ${item.alerts.map(a => `<span class="px-2 py-0.5 rounded-full text-[11px] font-semibold bg-rose-50 text-rose-700 border border-rose-200">${escapeHtml(a)}</span>`).join('')}
+                      </div>
+                    </div>
+                    <button type="button" data-open-patient="${item.patient.id}" class="open-patient-link px-2.5 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 text-xs font-semibold text-slate-700 shrink-0">
+                      Review
+                    </button>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+            ` : ''}
+
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
+              <div class="flex items-center justify-between mb-4">
+                <h3 class="text-sm font-semibold text-slate-900 flex items-center gap-2">
+                  <i data-lucide="calendar-clock" class="w-4 h-4 text-teal-600"></i> Upcoming Follow-Ups
+                </h3>
+                <span class="text-xs font-medium text-slate-500">${followUps.length} scheduled</span>
+              </div>
+              <div class="divide-y divide-slate-100">
+                ${followUps.length === 0 ? `
+                  <div class="py-8 text-center text-sm text-slate-500">No follow-up visits scheduled yet.</div>
+                ` : followUps.map(f => `
+                  <div class="py-3 flex items-center justify-between gap-3">
+                    <div class="min-w-0">
+                      <button type="button" data-open-patient="${f.patient.id}" class="open-patient-link text-sm font-semibold text-teal-700 hover:underline truncate block">
+                        ${escapeHtml(f.patient.fullName)}
+                      </button>
+                      <p class="text-xs text-slate-500 truncate">${isReceptionist ? `Assigned: ${escapeHtml(f.record.author)}` : escapeHtml(f.record.diagnosis || 'Routine follow-up')}</p>
+                    </div>
+                    <span class="px-2.5 py-1 rounded-lg bg-teal-50 text-teal-700 text-xs font-semibold shrink-0">${escapeHtml(f.date)}</span>
+                  </div>
+                `).join('')}
+              </div>
+            </div>
+
+            ${!isReceptionist ? `
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
+              <div class="flex items-center justify-between mb-4">
+                <h3 class="text-sm font-semibold text-slate-900">Recent Encounters</h3>
+                <span class="text-xs font-medium text-slate-500">${auditCount} audit logs</span>
+              </div>
+              <div class="divide-y divide-slate-100">
+                ${recentRecords.length === 0 ? '<p class="text-sm text-slate-500 py-6 text-center">No records yet.</p>' : recentRecords.map(r => {
+                  const p = db.patients.find(pt => pt.id === r.patientId);
+                  return `
+                    <div class="py-3 flex items-center justify-between gap-3">
+                      <div class="min-w-0">
+                        <button type="button" data-open-patient="${r.patientId}" class="open-patient-link text-sm font-semibold text-teal-700 hover:underline truncate block">
+                          ${escapeHtml(p ? p.fullName : 'Unknown Patient')}
+                        </button>
+                        <p class="text-xs text-slate-600 truncate">${escapeHtml(r.diagnosis || 'Vitals / Note')}</p>
+                      </div>
+                      <div class="text-right shrink-0">
+                        <span class="text-xs font-medium text-slate-700 block">${escapeHtml(r.author)}</span>
+                        <span class="text-[11px] text-slate-400">${escapeHtml(r.createdAt.slice(0, 10))}</span>
+                      </div>
+                    </div>`;
+                }).join('')}
+              </div>
+            </div>
+            ` : ''}
+          </div>
+        </div>`;
+    }
+
+    function renderPatients() {
+      const q = state.searchQuery.trim().toLowerCase();
+      const bg = state.bloodFilter;
+      const filtered = db.patients.filter(p => {
+        const matchQ = !q || p.fullName.toLowerCase().includes(q) || (p.phone || '').includes(q) || String(p.id) === q;
+        const matchBg = !bg || p.bloodGroup === bg;
+        return matchQ && matchBg;
+      });
+
+      return `
+        <div class="space-y-5 fade-in">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2 class="text-2xl font-bold text-slate-900">Patient Directory</h2>
+              <p class="text-sm text-slate-500">Search patients, review allergies, or open a full medical chart.</p>
+            </div>
+            <button type="button" id="btn-new-patient" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold flex items-center gap-2 shadow-sm transition">
+              <i data-lucide="user-plus" class="w-4 h-4"></i> New Patient
+            </button>
+          </div>
+
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 flex flex-col sm:flex-row gap-3">
+            <div class="relative flex-1">
+              <i data-lucide="search" class="w-4 h-4 text-slate-400 absolute left-3.5 top-3"></i>
+              <input id="patient-search" type="text" value="${escapeHtml(state.searchQuery)}" placeholder="Search by patient name, ID, or phone..."
+                class="w-full pl-10 pr-4 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            </div>
+            <select id="patient-blood-filter" class="px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+              <option value="">All Blood Groups</option>
+              ${['A+','A-','B+','B-','AB+','AB-','O+','O-'].map(g => `<option value="${g}" ${bg === g ? 'selected' : ''}>${g}</option>`).join('')}
+            </select>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                    <th class="px-5 py-3.5">ID</th>
+                    <th class="px-5 py-3.5">Patient Name</th>
+                    <th class="px-5 py-3.5">Age / Gender</th>
+                    <th class="px-5 py-3.5">Blood Group</th>
+                    <th class="px-5 py-3.5">Allergies</th>
+                    <th class="px-5 py-3.5">Phone</th>
+                    <th class="px-5 py-3.5 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 text-sm">
+                  ${filtered.length === 0 ? `
+                    <tr><td colspan="7" class="px-5 py-10 text-center text-slate-500">No matching patients found.</td></tr>
+                  ` : filtered.map(p => `
+                    <tr class="hover:bg-slate-50/80 transition">
+                      <td class="px-5 py-3.5 font-mono text-xs text-slate-500">#${p.id}</td>
+                      <td class="px-5 py-3.5 font-semibold text-slate-900">${escapeHtml(p.fullName)}</td>
+                      <td class="px-5 py-3.5 text-slate-600">${p.age ?? '—'} yrs · ${escapeHtml(p.gender || '—')}</td>
+                      <td class="px-5 py-3.5">
+                        <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">${escapeHtml(p.bloodGroup || '—')}</span>
+                      </td>
+                      <td class="px-5 py-3.5 text-slate-600">${escapeHtml(p.allergies || 'None known')}</td>
+                      <td class="px-5 py-3.5 text-slate-600">${escapeHtml(p.phone || '—')}</td>
+                      <td class="px-5 py-3.5 text-right">
+                        <button type="button" data-open-patient="${p.id}" class="open-patient-link px-3 py-1.5 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-700 text-xs font-semibold transition">
+                          Open Chart
+                        </button>
+                      </td>
+                    </tr>
+                  `).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function renderPatientDetail() {
+      const p = db.patients.find(x => x.id === state.selectedPatientId);
+      if (!p) return renderPatients();
+      const records = db.records.filter(r => r.patientId === p.id).sort((a, b) => b.id - a.id);
+      const hasAllergy = p.allergies && p.allergies.toLowerCase() !== 'none known' && p.allergies.toLowerCase() !== 'none';
+
+      return `
+        <div class="space-y-6 fade-in">
+          <div class="flex items-center justify-between gap-4 no-print">
+            <button type="button" id="btn-back-patients" class="text-sm font-medium text-slate-600 hover:text-slate-900 flex items-center gap-1.5">
+              <i data-lucide="arrow-left" class="w-4 h-4"></i> Back to Patients
+            </button>
+            <button type="button" id="btn-print-chart" class="px-3.5 py-1.5 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-xs font-semibold flex items-center gap-1.5">
+              <i data-lucide="printer" class="w-4 h-4"></i> Print Summary
+            </button>
+          </div>
+
+          <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
+            <div class="flex flex-col md:flex-row md:items-center justify-between gap-4">
+              <div>
+                <div class="flex items-center gap-3 flex-wrap">
+                  <h2 class="text-2xl font-bold text-slate-900">${escapeHtml(p.fullName)}</h2>
+                  <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-slate-100 text-slate-700">ID #${p.id}</span>
+                  <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold bg-rose-50 text-rose-700 border border-rose-200">${escapeHtml(p.bloodGroup || 'Unknown')}</span>
+                </div>
+                <p class="text-sm text-slate-600 mt-1">
+                  ${p.age ?? '—'} yrs · ${escapeHtml(p.gender || '—')} · Phone: ${escapeHtml(p.phone || '—')} · Emergency: ${escapeHtml(p.emergencyContact || '—')}
+                </p>
+              </div>
+              <div class="${hasAllergy ? 'bg-amber-50 border-amber-200 text-amber-900' : 'bg-emerald-50 border-emerald-200 text-emerald-800'} px-4 py-2.5 rounded-xl border text-xs font-semibold flex items-center gap-2">
+                <i data-lucide="${hasAllergy ? 'alert-triangle' : 'check-circle-2'}" class="w-4 h-4 shrink-0"></i>
+                <span>Allergies: ${escapeHtml(p.allergies || 'None known')}</span>
+              </div>
+            </div>
+          </div>
+
+          ${state.currentUser.role === 'receptionist' ? `
+            <div class="bg-amber-50 border border-amber-200 rounded-2xl p-6 text-amber-950 space-y-2">
+              <div class="flex items-center gap-2 font-bold text-sm">
+                <i data-lucide="lock" class="w-4 h-4 text-amber-700"></i>
+                <span>Clinical Records Restricted (Receptionist Role)</span>
+              </div>
+              <p class="text-xs leading-relaxed text-amber-900">
+                Front-desk staff can register patients, update contact details, and schedule or verify follow-up dates, but cannot view, add, or modify clinical diagnoses, vitals, or prescriptions. Sign in as a <strong>Doctor</strong> or <strong>Admin</strong> to manage medical records.
+              </p>
+            </div>
+            <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs space-y-3">
+              <h3 class="text-sm font-bold text-slate-900">Scheduled Follow-Ups (${records.filter(r => r.followUpDate).length})</h3>
+              ${records.filter(r => r.followUpDate).length === 0 ? '<p class="text-sm text-slate-500">No follow-up dates scheduled for this patient.</p>' : `
+                <div class="divide-y divide-slate-100">
+                  ${records.filter(r => r.followUpDate).map(r => `
+                    <div class="py-2.5 flex items-center justify-between text-sm">
+                      <span class="font-medium text-slate-800">Clinician: ${escapeHtml(r.author)}</span>
+                      <span class="px-2.5 py-1 rounded-lg bg-teal-50 text-teal-700 text-xs font-semibold">${escapeHtml(r.followUpDate)}</span>
+                    </div>
+                  `).join('')}
+                </div>`}
+            </div>
+          ` : `
+          <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+            <div class="lg:col-span-1 space-y-6 no-print">
+              <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
+                <h3 class="text-sm font-bold text-slate-900 mb-4 flex items-center gap-2">
+                  <i data-lucide="file-plus" class="w-4 h-4 text-teal-600"></i> Add Clinical Record
+                </h3>
+                <form id="add-record-form" class="space-y-3">
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Diagnosis</label>
+                    <input name="diagnosis" type="text" placeholder="e.g. Acute Bronchitis" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none" />
+                  </div>
+                  <div class="grid grid-cols-3 gap-2">
+                    <div>
+                      <label class="block text-[11px] font-semibold text-slate-600 mb-1">Temp (°C)</label>
+                      <input name="temperature" type="number" step="0.1" min="30" max="45" placeholder="36.8" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none" />
+                    </div>
+                    <div>
+                      <label class="block text-[11px] font-semibold text-slate-600 mb-1">Pulse</label>
+                      <input name="pulse" type="number" min="20" max="250" placeholder="76" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none" />
+                    </div>
+                    <div>
+                      <label class="block text-[11px] font-semibold text-slate-600 mb-1">SpO2 (%)</label>
+                      <input name="spo2" type="number" min="50" max="100" placeholder="98" class="w-full px-2.5 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none" />
+                    </div>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Clinical Notes</label>
+                    <textarea name="notes" rows="3" placeholder="Symptoms, exam findings, plan..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"></textarea>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Prescription</label>
+                    <textarea id="rx-input" name="prescription" rows="2" placeholder="Medication, dosage, duration..." class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none"></textarea>
+                    <div id="allergy-rx-warning" class="hidden mt-2 p-2.5 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-xs font-semibold flex items-start gap-2">
+                      <i data-lucide="alert-triangle" class="w-4 h-4 shrink-0 mt-0.5"></i>
+                      <span id="allergy-rx-warning-text"></span>
+                    </div>
+                  </div>
+                  <div>
+                    <label class="block text-xs font-semibold text-slate-600 mb-1">Follow-Up Date (Optional)</label>
+                    <input name="followUpDate" type="date" class="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:ring-2 focus:ring-teal-500 focus:outline-none" />
+                  </div>
+                  <button type="submit" class="w-full py-2.5 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold transition">Save Record</button>
+                </form>
+              </div>
+            </div>
+
+            <div class="lg:col-span-2 space-y-6">
+              <div class="bg-white p-6 rounded-2xl border border-slate-200 shadow-xs">
+                <h3 class="text-sm font-bold text-slate-900 mb-3">Vitals Trend</h3>
+                <div class="relative h-56">
+                  <canvas id="chart-vitals"></canvas>
+                </div>
+              </div>
+
+              <div class="space-y-4">
+                <h3 class="text-sm font-bold text-slate-900">Medical History (${records.length})</h3>
+                ${records.length === 0 ? '<div class="bg-white p-8 rounded-2xl border border-slate-200 text-center text-sm text-slate-500">No medical records recorded yet.</div>' : records.map(r => {
+                  const versions = db.recordVersions.filter(v => v.recordId === r.id);
+                  return `
+                    <div class="bg-white p-5 rounded-2xl border border-slate-200 shadow-xs space-y-3">
+                      <div class="flex items-start justify-between gap-4">
+                        <div>
+                          <div class="flex items-center gap-2 flex-wrap">
+                            <span class="font-bold text-slate-900 text-base">${escapeHtml(r.diagnosis || 'Clinical Vitals')}</span>
+                            ${versions.length > 0 ? `<button type="button" data-versions="${r.id}" class="view-versions-btn px-2 py-0.5 rounded-full bg-indigo-50 text-indigo-700 text-[11px] font-semibold hover:bg-indigo-100">${versions.length} prior version(s)</button>` : ''}
+                          </div>
+                          <p class="text-xs text-slate-500 mt-0.5">Recorded by ${escapeHtml(r.author)} on ${escapeHtml(r.createdAt)}${r.updatedAt ? ` · Edited by ${escapeHtml(r.updatedBy)} (${escapeHtml(r.updatedAt)})` : ''}</p>
+                        </div>
+                        <div class="flex items-center gap-1.5 no-print shrink-0">
+                          <button type="button" data-rx-slip="${r.id}" class="rx-slip-btn px-3 py-1.5 rounded-lg bg-teal-50 hover:bg-teal-100 text-teal-700 text-xs font-semibold flex items-center gap-1">
+                            <i data-lucide="file-text" class="w-3.5 h-3.5"></i> Rx Slip
+                          </button>
+                          <button type="button" data-edit-record="${r.id}" class="edit-record-btn px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700">Edit</button>
+                        </div>
+                      </div>
+                      <div class="flex flex-wrap gap-2">
+                        ${r.temperature != null ? `<span class="px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-medium text-slate-700">Temp: ${r.temperature} °C</span>` : ''}
+                        ${r.pulse != null ? `<span class="px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-medium text-slate-700">Pulse: ${r.pulse} bpm</span>` : ''}
+                        ${r.spo2 != null ? `<span class="px-2.5 py-1 rounded-lg bg-slate-100 text-xs font-medium text-slate-700">SpO2: ${r.spo2}%</span>` : ''}
+                        ${r.followUpDate ? `<span class="px-2.5 py-1 rounded-lg bg-teal-50 text-xs font-semibold text-teal-700">Follow-up: ${escapeHtml(r.followUpDate)}</span>` : ''}
+                      </div>
+                      ${r.notes ? `<p class="text-sm text-slate-700 leading-relaxed">${escapeHtml(r.notes)}</p>` : ''}
+                      ${r.prescription ? `<div class="bg-teal-50/70 border border-teal-100 rounded-xl p-3 text-xs text-teal-900"><span class="font-semibold">Rx:</span> ${escapeHtml(r.prescription)}</div>` : ''}
+                    </div>`;
+                }).join('')}
+              </div>
+            </div>
+          </div>
+          `}
+        </div>`;
+    }
+
+    function renderStaff() {
+      return `
+        <div class="space-y-6 fade-in">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2 class="text-2xl font-bold text-slate-900">Staff &amp; Access Control</h2>
+              <p class="text-sm text-slate-500">Manage clinician and administrator accounts.</p>
+            </div>
+            <button type="button" id="btn-new-staff" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold flex items-center gap-2 shadow-sm">
+              <i data-lucide="user-plus" class="w-4 h-4"></i> Add Staff Member
+            </button>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse">
+                <thead>
+                  <tr class="bg-slate-50 border-b border-slate-200 text-xs font-semibold text-slate-500 uppercase tracking-wider">
+                    <th class="px-5 py-3.5">Username</th>
+                    <th class="px-5 py-3.5">Full Name</th>
+                    <th class="px-5 py-3.5">Role</th>
+                    <th class="px-5 py-3.5">Status</th>
+                    <th class="px-5 py-3.5">Created</th>
+                    <th class="px-5 py-3.5 text-right">Action</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100 text-sm">
+                  ${db.users.map(u => `
+                    <tr>
+                      <td class="px-5 py-3.5 font-mono text-xs text-slate-700">${escapeHtml(u.username)}</td>
+                      <td class="px-5 py-3.5 font-semibold text-slate-900">${escapeHtml(u.fullName)}</td>
+                      <td class="px-5 py-3.5 capitalize text-slate-700">${escapeHtml(u.role)}</td>
+                      <td class="px-5 py-3.5">
+                        <span class="px-2.5 py-0.5 rounded-full text-xs font-semibold ${u.active ? 'bg-emerald-50 text-emerald-700' : 'bg-slate-100 text-slate-500'}">
+                          ${u.active ? 'Active' : 'Deactivated'}
+                        </span>
+                      </td>
+                      <td class="px-5 py-3.5 text-xs text-slate-500">${escapeHtml(u.createdAt)}</td>
+                      <td class="px-5 py-3.5 text-right">
+                        ${u.id === state.currentUser.id ? '<span class="text-xs text-slate-400">Current session</span>' : `
+                          <button type="button" data-toggle-user="${u.id}" class="toggle-user-btn px-3 py-1.5 rounded-lg border border-slate-200 hover:bg-slate-50 text-xs font-semibold text-slate-700">
+                            ${u.active ? 'Deactivate' : 'Activate'}
+                          </button>`}
+                      </td>
+                    </tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    function renderAudit() {
+      const actions = [...new Set(db.auditLog.map(r => r.action))].sort();
+      const q = state.auditQuery.trim().toLowerCase();
+      const filtered = [...db.auditLog].reverse().filter(r => {
+        const matchAct = !state.auditFilter || r.action === state.auditFilter;
+        const matchQ = !q || r.actor.toLowerCase().includes(q) || r.target.toLowerCase().includes(q) || r.details.toLowerCase().includes(q);
+        return matchAct && matchQ;
+      });
+
+      return `
+        <div class="space-y-5 fade-in">
+          <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+            <div>
+              <h2 class="text-2xl font-bold text-slate-900">Tamper-Evident Audit Log</h2>
+              <p class="text-sm text-slate-500">Every action is SHA-256 hash-chained to the previous entry.</p>
+            </div>
+            <div class="flex items-center gap-2 flex-wrap">
+              <button type="button" id="btn-verify-chain" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold flex items-center gap-2 shadow-sm">
+                <i data-lucide="shield-check" class="w-4 h-4"></i> Verify Integrity
+              </button>
+              <button type="button" id="btn-export-csv" class="px-3.5 py-2 rounded-xl bg-white border border-slate-200 hover:bg-slate-50 text-slate-700 text-sm font-medium flex items-center gap-2">
+                <i data-lucide="file-spreadsheet" class="w-4 h-4"></i> Export CSV
+              </button>
+            </div>
+          </div>
+
+          ${state.auditVerdict ? `
+            <div class="p-4 rounded-2xl border ${state.auditVerdict.ok ? 'bg-emerald-50 border-emerald-200 text-emerald-900' : 'bg-rose-50 border-rose-200 text-rose-900'} flex items-center gap-3 text-sm font-medium">
+              <i data-lucide="${state.auditVerdict.ok ? 'check-circle-2' : 'alert-octagon'}" class="w-5 h-5 shrink-0"></i>
+              <span>${state.auditVerdict.ok
+                ? `Hash chain intact across all ${state.auditVerdict.count} entries — no tampering detected.`
+                : `Tampering detected at entry #${state.auditVerdict.badId}: ${escapeHtml(state.auditVerdict.reason)}`}</span>
+            </div>` : ''}
+
+          <div class="bg-white p-4 rounded-2xl border border-slate-200 flex flex-col sm:flex-row gap-3">
+            <input id="audit-search" type="text" value="${escapeHtml(state.auditQuery)}" placeholder="Filter by actor, target, or details..."
+              class="flex-1 px-3.5 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-teal-500" />
+            <select id="audit-action-filter" class="px-3.5 py-2 rounded-xl border border-slate-200 text-sm bg-white focus:outline-none focus:ring-2 focus:ring-teal-500">
+              <option value="">All Actions</option>
+              ${actions.map(a => `<option value="${escapeHtml(a)}" ${state.auditFilter === a ? 'selected' : ''}>${escapeHtml(a)}</option>`).join('')}
+            </select>
+          </div>
+
+          <div class="bg-white rounded-2xl border border-slate-200 overflow-hidden shadow-xs">
+            <div class="overflow-x-auto">
+              <table class="w-full text-left border-collapse text-xs">
+                <thead>
+                  <tr class="bg-slate-50 border-b border-slate-200 font-semibold text-slate-500 uppercase tracking-wider">
+                    <th class="px-4 py-3">#</th>
+                    <th class="px-4 py-3">Timestamp</th>
+                    <th class="px-4 py-3">Actor</th>
+                    <th class="px-4 py-3">Action</th>
+                    <th class="px-4 py-3">Target</th>
+                    <th class="px-4 py-3">Details</th>
+                    <th class="px-4 py-3">SHA-256 Hash</th>
+                  </tr>
+                </thead>
+                <tbody class="divide-y divide-slate-100">
+                  ${filtered.map(r => `
+                    <tr class="hover:bg-slate-50">
+                      <td class="px-4 py-2.5 font-mono text-slate-500">${r.id}</td>
+                      <td class="px-4 py-2.5 text-slate-600 whitespace-nowrap">${escapeHtml(r.ts)}</td>
+                      <td class="px-4 py-2.5 font-medium text-slate-900">${escapeHtml(r.actor)}</td>
+                      <td class="px-4 py-2.5"><span class="px-2 py-0.5 rounded bg-slate-100 text-slate-800 font-mono">${escapeHtml(r.action)}</span></td>
+                      <td class="px-4 py-2.5 text-slate-700">${escapeHtml(r.target)}</td>
+                      <td class="px-4 py-2.5 text-slate-600 max-w-xs truncate" title="${escapeHtml(r.details)}">${escapeHtml(r.details)}</td>
+                      <td class="px-4 py-2.5 font-mono text-slate-400">${escapeHtml(r.hash.slice(0, 12))}...</td>
+                    </tr>`).join('')}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>`;
+    }
+
+    // =========================================================================
+    // Modals & Mutations
+    // =========================================================================
+    function showNewPatientModal() {
+      openModal('Register New Patient', `
+        <form id="new-patient-form" class="space-y-4">
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Full Name *</label>
+              <input name="fullName" type="text" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Age</label>
+              <input name="age" type="number" min="0" max="130" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Gender</label>
+              <select name="gender" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                <option value="">Select</option><option>Female</option><option>Male</option><option>Other</option>
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Blood Group</label>
+              <select name="bloodGroup" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+                <option value="">Select</option>
+                ${['A+','A-','B+','B-','AB+','AB-','O+','O-'].map(g => `<option>${g}</option>`).join('')}
+              </select>
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Phone</label>
+              <input name="phone" type="text" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Allergies</label>
+              <input name="allergies" type="text" placeholder="e.g. Penicillin, Peanuts, or None known" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div class="sm:col-span-2">
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Emergency Contact</label>
+              <input name="emergencyContact" type="text" placeholder="Name & phone number" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" id="cancel-modal" class="px-4 py-2 rounded-xl border border-slate-200 text-sm font-medium text-slate-700">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold">Register Patient</button>
+          </div>
+        </form>`);
+      document.getElementById('cancel-modal').addEventListener('click', closeModal);
+      document.getElementById('new-patient-form').addEventListener('submit', async e => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const pt = {
+          id: (db.patients.reduce((m, x) => Math.max(m, x.id), 0)) + 1,
+          fullName: fd.get('fullName').trim(),
+          age: fd.get('age') ? Number(fd.get('age')) : null,
+          gender: fd.get('gender') || '',
+          bloodGroup: fd.get('bloodGroup') || '',
+          phone: fd.get('phone').trim(),
+          allergies: fd.get('allergies').trim() || 'None known',
+          emergencyContact: fd.get('emergencyContact').trim(),
+          createdBy: state.currentUser.fullName,
+          createdAt: nowStr()
+        };
+        db.patients.push(pt);
+        await appendAudit(`${state.currentUser.fullName} (${state.currentUser.username})`, 'PATIENT_CREATED', `patient #${pt.id} ${pt.fullName}`);
+        closeModal();
+        state.selectedPatientId = pt.id;
+        state.view = 'patient-detail';
+        showToast('Patient registered.', 'ok');
+        render();
+      });
+    }
+
+    function showCheckInModal() {
+      const doctors = db.users.filter(u => u.active && u.role === 'doctor');
+      openModal('Front-Desk Patient Check-In', `
+        <form id="checkin-form" class="space-y-4">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Select Patient *</label>
+            <select name="patientId" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+              ${db.patients.map(p => `<option value="${p.id}">#${p.id} — ${escapeHtml(p.fullName)} (${escapeHtml(p.phone || 'No phone')})</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Assign to Doctor *</label>
+            <select name="doctorName" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+              ${doctors.map(d => `<option value="${escapeHtml(d.fullName)}">${escapeHtml(d.fullName)}</option>`).join('')}
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Reason for Visit / Chief Complaint *</label>
+            <input name="reason" type="text" required placeholder="e.g. Fever & cough since yesterday" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" id="cancel-checkin" class="px-4 py-2 rounded-xl border border-slate-200 text-sm">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold">Add to Queue</button>
+          </div>
+        </form>`);
+      document.getElementById('cancel-checkin').addEventListener('click', closeModal);
+      document.getElementById('checkin-form').addEventListener('submit', async e => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const pid = Number(fd.get('patientId'));
+        const pt = db.patients.find(p => p.id === pid);
+        const item = {
+          id: (db.checkIns || []).reduce((m, x) => Math.max(m, x.id), 0) + 1,
+          patientId: pid,
+          reason: fd.get('reason').trim(),
+          doctorName: fd.get('doctorName'),
+          status: 'Waiting',
+          checkedInBy: state.currentUser.fullName,
+          checkedInAt: nowStr()
+        };
+        if (!Array.isArray(db.checkIns)) db.checkIns = [];
+        db.checkIns.push(item);
+        await appendAudit(`${state.currentUser.fullName} (${state.currentUser.username})`, 'PATIENT_CHECKED_IN', `patient #${pid} ${pt ? pt.fullName : ''}`, `assigned to ${item.doctorName}`);
+        closeModal();
+        showToast(`${pt ? pt.fullName : 'Patient'} checked in.`, 'ok');
+        render();
+      });
+    }
+
+    function showRxSlipModal(rid) {
+      const r = db.records.find(x => x.id === rid);
+      if (!r) return;
+      const p = db.patients.find(pt => pt.id === r.patientId);
+      if (!p) return;
+      openModal('Official Prescription & Visit Slip', `
+        <div class="space-y-5 text-slate-900">
+          <div class="flex items-start justify-between border-b border-slate-200 pb-4">
+            <div>
+              <div class="text-lg font-bold text-teal-700">MediTap Health Clinic</div>
+              <div class="text-xs text-slate-500">Outpatient Visit &amp; Prescription Summary</div>
+            </div>
+            <div class="text-right text-xs text-slate-600">
+              <div><strong>Slip #</strong>RX-${r.id}</div>
+              <div>${escapeHtml(r.createdAt)}</div>
+            </div>
+          </div>
+
+          <div class="grid grid-cols-2 gap-3 bg-slate-50 p-3.5 rounded-xl border border-slate-200 text-xs">
+            <div><span class="text-slate-500">Patient:</span> <strong>${escapeHtml(p.fullName)}</strong> (#${p.id})</div>
+            <div><span class="text-slate-500">Age / Gender:</span> ${p.age ?? '—'} yrs · ${escapeHtml(p.gender || '—')}</div>
+            <div><span class="text-slate-500">Blood Group:</span> ${escapeHtml(p.bloodGroup || '—')}</div>
+            <div><span class="text-slate-500">Allergies:</span> <strong>${escapeHtml(p.allergies || 'None known')}</strong></div>
+          </div>
+
+          <div class="flex flex-wrap gap-3 text-xs">
+            ${r.temperature != null ? `<span class="px-2.5 py-1 rounded-lg bg-slate-100 font-medium">Temp: ${r.temperature} °C</span>` : ''}
+            ${r.pulse != null ? `<span class="px-2.5 py-1 rounded-lg bg-slate-100 font-medium">Pulse: ${r.pulse} bpm</span>` : ''}
+            ${r.spo2 != null ? `<span class="px-2.5 py-1 rounded-lg bg-slate-100 font-medium">SpO2: ${r.spo2}%</span>` : ''}
+          </div>
+
+          <div class="space-y-2 text-sm">
+            <div><span class="text-xs font-semibold uppercase text-slate-500 block">Diagnosis</span><strong>${escapeHtml(r.diagnosis || 'General Consultation')}</strong></div>
+            ${r.notes ? `<div><span class="text-xs font-semibold uppercase text-slate-500 block">Clinical Advice</span><p class="text-slate-700">${escapeHtml(r.notes)}</p></div>` : ''}
+            <div class="p-4 rounded-xl bg-teal-50 border border-teal-200">
+              <span class="text-xs font-bold uppercase text-teal-800 block mb-1">Rx — Prescribed Medication</span>
+              <p class="text-sm font-medium text-teal-950 whitespace-pre-line">${escapeHtml(r.prescription || 'No medication prescribed')}</p>
+            </div>
+          </div>
+
+          <div class="flex items-center justify-between pt-4 border-t border-slate-200 text-xs text-slate-600">
+            <div>${r.followUpDate ? `<strong>Next Follow-Up:</strong> ${escapeHtml(r.followUpDate)}` : 'Follow-up as needed'}</div>
+            <div class="text-right">
+              <div class="font-semibold text-slate-900">${escapeHtml(r.author)}</div>
+              <div>Attending Physician</div>
+            </div>
+          </div>
+
+          <div class="flex justify-end gap-2 pt-2 no-print">
+            <button type="button" id="close-rx-slip" class="px-4 py-2 rounded-xl border border-slate-200 text-sm">Close</button>
+            <button type="button" id="print-rx-slip" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold flex items-center gap-1.5">
+              <i data-lucide="printer" class="w-4 h-4"></i> Print Slip
+            </button>
+          </div>
+        </div>`);
+      lucide.createIcons();
+      document.getElementById('close-rx-slip').addEventListener('click', closeModal);
+      document.getElementById('print-rx-slip').addEventListener('click', () => {
+        document.body.classList.add('printing-slip');
+        window.print();
+        setTimeout(() => document.body.classList.remove('printing-slip'), 300);
+      });
+    }
+
+    function showEditRecordModal(rid) {
+      const r = db.records.find(x => x.id === rid);
+      if (!r) return;
+      openModal(`Edit Clinical Record #${rid}`, `
+        <form id="edit-record-form" class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Diagnosis</label>
+            <input name="diagnosis" type="text" value="${escapeHtml(r.diagnosis || '')}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div class="grid grid-cols-3 gap-2">
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Temp (°C)</label>
+              <input name="temperature" type="number" step="0.1" value="${r.temperature ?? ''}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">Pulse</label>
+              <input name="pulse" type="number" value="${r.pulse ?? ''}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+            <div>
+              <label class="block text-xs font-semibold text-slate-700 mb-1">SpO2 (%)</label>
+              <input name="spo2" type="number" value="${r.spo2 ?? ''}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+            </div>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Clinical Notes</label>
+            <textarea name="notes" rows="3" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">${escapeHtml(r.notes || '')}</textarea>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Prescription</label>
+            <textarea name="prescription" rows="2" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm">${escapeHtml(r.prescription || '')}</textarea>
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" id="cancel-edit-rec" class="px-4 py-2 rounded-xl border border-slate-200 text-sm">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold">Save Changes</button>
+          </div>
+        </form>`);
+      document.getElementById('cancel-edit-rec').addEventListener('click', closeModal);
+      document.getElementById('edit-record-form').addEventListener('submit', async e => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        db.recordVersions.push({
+          id: db.recordVersions.length + 1,
+          recordId: r.id,
+          savedAt: nowStr(),
+          savedBy: state.currentUser.fullName,
+          snapshot: { ...r }
+        });
+        const oldDiag = r.diagnosis || '';
+        r.diagnosis = fd.get('diagnosis').trim() || null;
+        r.temperature = fd.get('temperature') ? Number(fd.get('temperature')) : null;
+        r.pulse = fd.get('pulse') ? Number(fd.get('pulse')) : null;
+        r.spo2 = fd.get('spo2') ? Number(fd.get('spo2')) : null;
+        r.notes = fd.get('notes').trim() || null;
+        r.prescription = fd.get('prescription').trim() || null;
+        r.updatedAt = nowStr();
+        r.updatedBy = state.currentUser.fullName;
+        await appendAudit(`${state.currentUser.fullName} (${state.currentUser.username})`, 'RECORD_EDITED', `record #${r.id}`, `diagnosis: '${oldDiag}' -> '${r.diagnosis || ''}'`);
+        closeModal();
+        showToast('Record updated. Previous version preserved.', 'ok');
+        render();
+      });
+    }
+
+    function showVersionsModal(rid) {
+      const versions = db.recordVersions.filter(v => v.recordId === rid).reverse();
+      openModal(`Version History — Record #${rid}`, `
+        <div class="space-y-3">
+          ${versions.map(v => `
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 text-xs space-y-1">
+              <div class="font-semibold text-slate-800">Saved ${escapeHtml(v.savedAt)} by ${escapeHtml(v.savedBy)}</div>
+              <div><span class="font-semibold">Diagnosis:</span> ${escapeHtml(v.snapshot.diagnosis || '—')}</div>
+              <div><span class="font-semibold">Notes:</span> ${escapeHtml(v.snapshot.notes || '—')}</div>
+              <div><span class="font-semibold">Rx:</span> ${escapeHtml(v.snapshot.prescription || '—')}</div>
+            </div>`).join('')}
+        </div>`);
+    }
+
+    function showNewStaffModal() {
+      openModal('Add Staff Account', `
+        <form id="new-staff-form" class="space-y-3">
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Username (lowercase, 3+ chars) *</label>
+            <input name="username" type="text" required pattern="[a-z0-9_]{3,30}" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Full Name *</label>
+            <input name="fullName" type="text" required class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Role *</label>
+            <select name="role" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm bg-white">
+              <option value="doctor">Doctor</option>
+              <option value="receptionist">Receptionist (Front Desk)</option>
+              <option value="admin">Admin</option>
+            </select>
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-slate-700 mb-1">Password (min 8 chars) *</label>
+            <input name="password" type="password" required minlength="8" class="w-full px-3 py-2 rounded-xl border border-slate-300 text-sm" />
+          </div>
+          <div class="flex justify-end gap-2 pt-2">
+            <button type="button" id="cancel-staff" class="px-4 py-2 rounded-xl border border-slate-200 text-sm">Cancel</button>
+            <button type="submit" class="px-4 py-2 rounded-xl bg-teal-600 hover:bg-teal-700 text-white text-sm font-semibold">Create Account</button>
+          </div>
+        </form>`);
+      document.getElementById('cancel-staff').addEventListener('click', closeModal);
+      document.getElementById('new-staff-form').addEventListener('submit', async e => {
+        e.preventDefault();
+        const fd = new FormData(e.target);
+        const username = fd.get('username').trim();
+        if (db.users.some(u => u.username === username)) {
+          showToast('That username is already taken.', 'error');
+          return;
+        }
+        const newUser = {
+          id: db.users.reduce((m, x) => Math.max(m, x.id), 0) + 1,
+          username,
+          fullName: fd.get('fullName').trim(),
+          role: fd.get('role'),
+          password: fd.get('password'),
+          active: true,
+          failedAttempts: 0,
+          lockedUntil: null,
+          createdAt: nowStr()
+        };
+        db.users.push(newUser);
+        await appendAudit(`${state.currentUser.fullName} (${state.currentUser.username})`, 'USER_CREATED', `${newUser.username} (${newUser.role})`);
+        closeModal();
+        showToast('Staff account created.', 'ok');
+        render();
+      });
+    }
+
+    // =========================================================================
+    // Charts & Event Binding
+    // =========================================================================
+    function destroyCharts() {
+      Object.values(state.charts).forEach(c => { try { c.destroy(); } catch (_) {} });
+      state.charts = {};
+    }
+
+    function initCharts() {
+      destroyCharts();
+      if (typeof Chart === 'undefined') return;
+
+      const vitalsEl = document.getElementById('chart-vitals');
+      if (vitalsEl && state.selectedPatientId) {
+        const recs = db.records.filter(r => r.patientId === state.selectedPatientId && (r.pulse != null || r.spo2 != null)).sort((a, b) => a.id - b.id);
+        state.charts.vitals = new Chart(vitalsEl, {
+          type: 'line',
+          data: {
+            labels: recs.map(r => r.createdAt.slice(5, 16)),
+            datasets: [
+              { label: 'Pulse (bpm)', data: recs.map(r => r.pulse), borderColor: '#0d9488', tension: 0.3 },
+              { label: 'SpO2 (%)', data: recs.map(r => r.spo2), borderColor: '#0284c7', tension: 0.3 }
+            ]
+          },
+          options: { responsive: true, maintainAspectRatio: false }
+        });
+      }
+    }
+
+    function render() {
+      const app = document.getElementById('app');
+      if (!state.currentUser) {
+        app.innerHTML = renderLogin();
+        lucide.createIcons();
+        document.getElementById('login-form').addEventListener('submit', e => {
+          e.preventDefault();
+          handleLogin(document.getElementById('login-user').value, document.getElementById('login-pass').value);
+        });
+        document.querySelectorAll('.quick-login-btn').forEach(btn => {
+          btn.addEventListener('click', () => {
+            document.getElementById('login-user').value = btn.dataset.quickUser;
+            document.getElementById('login-pass').value = btn.dataset.quickPass;
+          });
+        });
+        document.getElementById('theme-switcher')?.addEventListener('change', e => {
+          applyTheme(e.target.value);
+          render();
+        });
+        return;
+      }
+
+      let mainHtml = '';
+      if (state.view === 'dashboard') mainHtml = renderDashboard();
+      else if (state.view === 'patients') mainHtml = renderPatients();
+      else if (state.view === 'patient-detail') mainHtml = renderPatientDetail();
+      else if (state.view === 'staff') mainHtml = renderStaff();
+      else if (state.view === 'audit') mainHtml = renderAudit();
+
+      app.innerHTML = `
+        ${renderNavbar()}
+        <main class="max-w-7xl mx-auto px-4 sm:px-6 py-6">${mainHtml}</main>`;
+
+      lucide.createIcons();
+      initCharts();
+      bindEvents();
+    }
+
+    function bindEvents() {
+      document.getElementById('theme-switcher')?.addEventListener('change', e => {
+        applyTheme(e.target.value);
+        initCharts();
+      });
+      document.getElementById('logout-btn')?.addEventListener('click', handleLogout);
+      document.querySelectorAll('.nav-btn').forEach(btn => {
+        btn.addEventListener('click', () => {
+          state.view = btn.dataset.nav;
+          if (state.view !== 'patient-detail') state.selectedPatientId = null;
+          render();
+        });
+      });
+
+      document.getElementById('btn-checkin-dash')?.addEventListener('click', showCheckInModal);
+      document.querySelectorAll('.queue-step-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const item = (db.checkIns || []).find(c => c.id === Number(btn.dataset.queueId));
+          if (!item) return;
+          item.status = btn.dataset.queueNext;
+          const pt = db.patients.find(p => p.id === item.patientId);
+          await appendAudit(`${state.currentUser.fullName} (${state.currentUser.username})`, 'QUEUE_STATUS_UPDATED', `patient #${item.patientId} ${pt ? pt.fullName : ''}`, `status=${item.status}`);
+          showToast(`Queue updated: ${item.status}`, 'ok');
+          render();
+        });
+      });
+      document.getElementById('btn-new-patient-dash')?.addEventListener('click', showNewPatientModal);
+      document.getElementById('btn-new-patient')?.addEventListener('click', showNewPatientModal);
+      document.getElementById('btn-new-staff')?.addEventListener('click', showNewStaffModal);
+
+      document.getElementById('btn-export-json')?.addEventListener('click', () => {
+        const blob = new Blob([JSON.stringify(db, null, 2)], { type: 'application/json' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = `meditap_backup_${new Date().toISOString().slice(0, 10)}.json`;
+        a.click();
+        showToast('Database backup downloaded.', 'ok');
+      });
+
+      document.getElementById('btn-import-json')?.addEventListener('click', () => {
+        document.getElementById('import-json-input')?.click();
+      });
+
+      document.getElementById('import-json-input')?.addEventListener('change', e => {
+        const file = e.target.files?.[0];
+        if (!file) return;
+        const reader = new FileReader();
+        reader.onload = async () => {
+          try {
+            const parsed = JSON.parse(String(reader.result || ''));
+            if (!parsed || !Array.isArray(parsed.users) || !Array.isArray(parsed.patients) || !Array.isArray(parsed.records) || !Array.isArray(parsed.auditLog)) {
+              showToast('Invalid MediTap backup file format.', 'error');
+              return;
+            }
+            db = parsed;
+            saveDb();
+            await appendAudit(`${state.currentUser.fullName} (${state.currentUser.username})`, 'DATABASE_RESTORED', file.name, `${db.patients.length} patients, ${db.records.length} records`);
+            showToast('Backup restored successfully.', 'ok');
+            render();
+          } catch (_) {
+            showToast('Could not parse JSON backup file.', 'error');
+          }
+        };
+        reader.readAsText(file);
+      });
+
+      const rxInput = document.getElementById('rx-input');
+      if (rxInput && state.selectedPatientId) {
+        const pt = db.patients.find(p => p.id === state.selectedPatientId);
+        const rawAllergies = (pt?.allergies || '').toLowerCase();
+        const warnBox = document.getElementById('allergy-rx-warning');
+        const warnText = document.getElementById('allergy-rx-warning-text');
+        const DRUG_ALIASES = {
+          penicillin: ['penicillin', 'amoxicillin', 'ampicillin', 'augmentin'],
+          sulfa: ['sulfa', 'sulfamethoxazole', 'bactrim', 'cotrimoxazole'],
+          aspirin: ['aspirin', 'disprin', 'nsaid', 'ibuprofen', 'naproxen']
+        };
+        rxInput.addEventListener('input', () => {
+          const val = rxInput.value.toLowerCase();
+          if (!val || !rawAllergies || rawAllergies.includes('none')) {
+            warnBox?.classList.add('hidden');
+            return;
+          }
+          const tokens = rawAllergies.split(/[,;/]+/).map(s => s.trim()).filter(Boolean);
+          const hits = [];
+          tokens.forEach(tok => {
+            const words = tok.split(/\s+/).filter(w => w.length >= 3);
+            const aliasKey = Object.keys(DRUG_ALIASES).find(k => tok.includes(k));
+            const checks = aliasKey ? DRUG_ALIASES[aliasKey] : words;
+            if (checks.some(w => val.includes(w))) hits.push(tok);
+          });
+          if (hits.length > 0 && warnBox && warnText) {
+            warnText.textContent = `Allergy conflict warning: patient is allergic to ${hits.join(', ')}.`;
+            warnBox.classList.remove('hidden');
+          } else {
+            warnBox?.classList.add('hidden');
+          }
+        });
+      }
+
+      document.querySelectorAll('.open-patient-link').forEach(el => {
+        el.addEventListener('click', async () => {
+          const pid = Number(el.dataset.openPatient);
+          state.selectedPatientId = pid;
+          state.view = 'patient-detail';
+          const pt = db.patients.find(p => p.id === pid);
+          if (pt) await appendAudit(`${state.currentUser.fullName} (${state.currentUser.username})`, 'PATIENT_VIEWED', `patient #${pid} ${pt.fullName}`);
+          render();
+        });
+      });
+
+      document.getElementById('btn-back-patients')?.addEventListener('click', () => {
+        state.view = 'patients';
+        render();
+      });
+
+      document.getElementById('btn-print-chart')?.addEventListener('click', () => window.print());
+
+      document.getElementById('patient-search')?.addEventListener('input', e => {
+        state.searchQuery = e.target.value;
+        render();
+        const inp = document.getElementById('patient-search');
+        if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+      });
+
+      document.getElementById('patient-blood-filter')?.addEventListener('change', e => {
+        state.bloodFilter = e.target.value;
+        render();
+      });
+
+      document.getElementById('add-record-form')?.addEventListener('submit', async e => {
+        e.preventDefault();
+        if (state.currentUser?.role === 'receptionist') {
+          showToast('Access denied: receptionists cannot add clinical records.', 'error');
+          return;
+        }
+        const fd = new FormData(e.target);
+        const rec = {
+          id: db.records.reduce((m, x) => Math.max(m, x.id), 0) + 1,
+          patientId: state.selectedPatientId,
+          author: state.currentUser.fullName,
+          diagnosis: fd.get('diagnosis').trim() || null,
+          notes: fd.get('notes').trim() || null,
+          prescription: fd.get('prescription').trim() || null,
+          temperature: fd.get('temperature') ? Number(fd.get('temperature')) : null,
+          pulse: fd.get('pulse') ? Number(fd.get('pulse')) : null,
+          spo2: fd.get('spo2') ? Number(fd.get('spo2')) : null,
+          followUpDate: fd.get('followUpDate') ? fd.get('followUpDate').trim() : null,
+          createdAt: nowStr(),
+          updatedAt: null,
+          updatedBy: null
+        };
+        if (!rec.diagnosis && !rec.notes && !rec.prescription && rec.temperature == null && rec.pulse == null && rec.spo2 == null) {
+          showToast('Enter at least one field before saving.', 'error');
+          return;
+        }
+        db.records.push(rec);
+        await appendAudit(`${state.currentUser.fullName} (${state.currentUser.username})`, 'RECORD_ADDED', `patient #${rec.patientId} / record #${rec.id}`, rec.diagnosis || 'Vitals');
+        showToast('Clinical record saved.', 'ok');
+        render();
+      });
+
+      document.querySelectorAll('.rx-slip-btn').forEach(btn => {
+        btn.addEventListener('click', () => showRxSlipModal(Number(btn.dataset.rxSlip)));
+      });
+      document.querySelectorAll('.edit-record-btn').forEach(btn => {
+        btn.addEventListener('click', () => showEditRecordModal(Number(btn.dataset.editRecord)));
+      });
+
+      document.querySelectorAll('.view-versions-btn').forEach(btn => {
+        btn.addEventListener('click', () => showVersionsModal(Number(btn.dataset.versions)));
+      });
+
+      document.querySelectorAll('.toggle-user-btn').forEach(btn => {
+        btn.addEventListener('click', async () => {
+          const u = db.users.find(x => x.id === Number(btn.dataset.toggleUser));
+          if (!u) return;
+          u.active = !u.active;
+          u.failedAttempts = 0;
+          u.lockedUntil = null;
+          await appendAudit(`${state.currentUser.fullName} (${state.currentUser.username})`, u.active ? 'USER_ACTIVATED' : 'USER_DEACTIVATED', u.username);
+          showToast(`Account ${u.username} updated.`, 'ok');
+          render();
+        });
+      });
+
+      document.getElementById('btn-verify-chain')?.addEventListener('click', async () => {
+        state.auditVerdict = await verifyAuditChain();
+        await appendAudit(`${state.currentUser.fullName} (${state.currentUser.username})`, 'LOG_VERIFIED', 'audit_log', state.auditVerdict.ok ? 'intact' : 'broken');
+        render();
+      });
+
+      document.getElementById('btn-export-csv')?.addEventListener('click', () => {
+        const rows = [['id', 'timestamp', 'actor', 'action', 'target', 'details', 'hash']];
+        db.auditLog.forEach(r => rows.push([r.id, r.ts, r.actor, r.action, r.target, r.details, r.hash]));
+        const csv = rows.map(row => row.map(v => `"${String(v ?? '').replace(/"/g, '""')}"`).join(',')).join('\n');
+        const blob = new Blob([csv], { type: 'text/csv' });
+        const a = document.createElement('a');
+        a.href = URL.createObjectURL(blob);
+        a.download = 'meditap_audit_log.csv';
+        a.click();
+        showToast('Audit log CSV exported.', 'ok');
+      });
+
+      document.getElementById('audit-search')?.addEventListener('input', e => {
+        state.auditQuery = e.target.value;
+        render();
+        const inp = document.getElementById('audit-search');
+        if (inp) { inp.focus(); inp.setSelectionRange(inp.value.length, inp.value.length); }
+      });
+
+      document.getElementById('audit-action-filter')?.addEventListener('change', e => {
+        state.auditFilter = e.target.value;
+        render();
+      });
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
